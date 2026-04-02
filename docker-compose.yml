@@ -1,0 +1,102 @@
+services:
+  api:
+    image: ghcr.io/itsoft-dev/aeo-backend:latest
+    container_name: aeo-backend-api
+    restart: always
+    env_file: .env
+    environment:
+      - POSTGRES_HOST=aeo-db
+      - POSTGRES_PORT=5432
+      - REDIS_HOST=aeo-redis
+      - REDIS_PORT=6379
+      - JAEGER_URL=aeo-jaeger:4317
+      - METRICS_ENABLED=true
+    volumes:
+      - ./.env:/app/.env:ro
+    ports:
+      - "8935:8080"
+    depends_on:
+      aeo-db:
+        condition: service_healthy
+      aeo-redis:
+        condition: service_started
+      aeo-jaeger:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  aeo-db:
+    image: pgvector/pgvector:pg16
+    container_name: aeo-db
+    restart: always
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER:-postgres}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-secret}
+      - POSTGRES_DB=${POSTGRES_DB:-aeo}
+    ports:
+      - "5439:5432"
+    volumes:
+      - aeo_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-aeo}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  aeo-redis:
+    image: redis:7-alpine
+    container_name: aeo-redis
+    restart: always
+    command: redis-server --appendonly yes
+    ports:
+      - "6381:6379"
+    volumes:
+      - aeo_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  aeo-prometheus:
+    image: prom/prometheus:latest
+    container_name: aeo-prometheus
+    restart: always
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=15d"
+      - "--web.enable-lifecycle"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - aeo_prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    depends_on:
+      - api
+
+  aeo-jaeger:
+    image: jaegertracing/all-in-one:latest
+    container_name: aeo-jaeger
+    restart: always
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+      - SPAN_STORAGE_TYPE=memory
+    ports:
+      - "16686:16686"  # Jaeger UI
+      - "4317:4317"    # OTLP gRPC
+      - "4318:4318"    # OTLP HTTP
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:14269/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  aeo_postgres_data:
+  aeo_redis_data:
+  aeo_prometheus_data:

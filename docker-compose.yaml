@@ -1,0 +1,78 @@
+version: '3.8'
+
+services:
+  api:
+    build: .
+    container_name: clean_arch_api
+    restart: always
+    environment:
+      - APP_NAME=clean_arch_service
+      - APP_PORT=:8080
+      - ENVIRONMENT=development
+      - DB_HOST=clean_arch_db
+      - DB_PORT=5432
+      - DB_USER=postgres
+      - DB_PASSWORD=secret
+      - DB_NAME=clean_arch
+      - REDIS_HOST=clean_arch_redis
+      - REDIS_PORT=6379
+      - REDIS_TTL=600s
+      - JWT_SECRET_KEY=supersecretkey
+      - JAEGER_URL=jaeger:4317
+    ports:
+      - "8082:8080"
+    depends_on:
+      - clean_arch_db
+      - clean_arch_redis
+      - jaeger
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    restart: always
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    container_name: jaeger
+    restart: always
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+    ports:
+      - "16686:16686" # UI
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+    volumes:
+      - jaeger_data:/tmp/data
+
+  clean_arch_redis:
+    image: redis:alpine
+    container_name: clean_arch_redis
+    restart: always
+    ports:
+      - "6385:6379"
+    volumes:
+      - redis_data:/data
+
+  clean_arch_db:
+    image: pgvector/pgvector:pg16
+    container_name: clean_arch_db
+    restart: always
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=secret
+      - POSTGRES_DB=clean_arch
+    ports:
+      - "5438:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  redis_data:
+  postgres_data:
+  prometheus_data:
+  jaeger_data:

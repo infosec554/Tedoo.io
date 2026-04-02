@@ -1,0 +1,76 @@
+========================================================================
+             FRONTEND INTEGRASYON QO'LLANMASI (TEDOO.AI)
+========================================================================
+
+Frontend dasturchi uchun API bilan ishlash bo'yicha asosiy texnik talablar 
+va ko'rsatmalar.
+
+------------------------------------------------------------------------
+1. ASOSIY MA'LUMOTLAR
+------------------------------------------------------------------------
+- Base URL: http://localhost:8080
+- API Version: v1 (/api/v1/...)
+- Swagger UI (Barcha parametrlar shu yerda): 
+  http://localhost:8080/swagger/index.html
+
+------------------------------------------------------------------------
+2. UNIVERSAL RESPONSE FORMAT (Javob formati)
+------------------------------------------------------------------------
+Backend har doim bir xil wrapper ichida ma'lumot qaytaradi:
+
+{
+  "status_code": 200,   // HTTP status bilan bir xil
+  "description": "Success", 
+  "data": { ... }       // Asosiy ma'lumotlar shu yerda
+}
+
+Agar xato bo'lsa, "data" null bo'ladi va xato matni "description"da keladi.
+
+------------------------------------------------------------------------
+3. AUTHENTICATION (JWT) - MUHIM!
+------------------------------------------------------------------------
+Tizim JWT (JSON Web Token) bilan ishlaydi.
+
+A. Login/Registerdan so'ng:
+   - "access_token" va "refresh_token"ni localStorage yoki Cookie-da saqlang.
+
+B. Barcha /api/v1/... (Protected) so'rovlar uchun Header:
+   - Authorization: Bearer <access_token>
+
+C. Token yangilash (Refresh Flow):
+   - Agar access_token muddati tugasa (401 error), `/api/v1/auth/refresh` endpointiga 
+     "refresh_token"ni yuboring va yangi tokenlarni oling.
+
+D. Logout:
+   - Tizimdan chiqishda `/api/v1/auth/logout`ga "refresh_token"ni yuboring. 
+
+------------------------------------------------------------------------
+4. REGISTRATION FLOW (Qadamlar)
+------------------------------------------------------------------------
+1. [POST] /api/v1/auth/send-verification -> Emailga kod yuborish.
+2. [POST] /api/v1/auth/register -> Kod + Ma'lumotlar orqali ro'yxatdan o'tish.
+   (Muhim: Kod 5 minut yashaydi!)
+
+------------------------------------------------------------------------
+5. REAL-TIME MA'LUMOTLAR (WebSockets)
+------------------------------------------------------------------------
+Metrikalar va bildirishnomalar (hallucination alerts) uchun WebSocket ishlatiladi:
+- URL: ws://localhost:8080/ws/global-metrics
+- URL: ws://localhost:8080/ws/hallucination-monitor
+
+Ulanishda access_token-ni Query parameter sifatida yuborish kerak (misol: ?token=...).
+
+------------------------------------------------------------------------
+6. COMMON HTTP ERRORS (Tahlil)
+------------------------------------------------------------------------
+- 400 Bad Request: Frontenddan yuborilgan ma'lumotlar noto'g'ri (format yoki binding).
+- 401 Unauthorized: Token xato, yo'q yoki muddati tugagan.
+- 403 Forbidden: Sizning rolingiz (member/owner) bu amalga ruxsat bermaydi.
+- 429 Too Many Requests: Rate limiting (kirish yoki kod so'rashda juda ko'p urunish).
+
+------------------------------------------------------------------------
+7. CORS (Cross-Origin Resource Sharing)
+------------------------------------------------------------------------
+Backendda CORS to'liq sozlangan. Barcha metodlar (GET, POST, PUT, DELETE, OPTIONS) 
+va headerlar (Authorization, Content-Type) ochiq.
+========================================================================
